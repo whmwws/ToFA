@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -12,9 +12,9 @@ android {
         applicationId = "ToFA.Android.whmwws.phone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
+        versionCode = 7
         // 版本号唯一来源：界面通过 PackageManager 读取这里的 versionName
-        versionName = "0.2.5"
+        versionName = "0.2.6"
     }
 
     buildFeatures {
@@ -82,4 +82,3 @@ val syncWatchApkAsset = tasks.register<Copy>("syncWatchApkAsset") {
 }
 
 tasks.named("preBuild").configure { dependsOn(syncWatchApkAsset) }
-

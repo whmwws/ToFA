@@ -105,7 +105,6 @@ private fun WatchLicenseList(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .watchScrollProgress(scroll)
                     .verticalScroll(scroll)
                     .watchRotaryScroll(scroll, "license-list"),
             ) {
@@ -179,7 +178,6 @@ private fun WatchLicenseText(title: String, text: String, onBack: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .watchScrollProgress(scroll)
                     .verticalScroll(scroll)
                     .watchRotaryScroll(scroll, "license-text"),
             ) {

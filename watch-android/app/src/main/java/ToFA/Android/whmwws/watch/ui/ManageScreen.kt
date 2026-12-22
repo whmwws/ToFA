@@ -108,7 +108,6 @@ fun ManageScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth()
-                        .watchScrollProgress(listState)
                         .watchRotaryScroll(listState, "manage"),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {

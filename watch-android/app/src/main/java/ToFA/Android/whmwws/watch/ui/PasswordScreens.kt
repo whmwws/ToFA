@@ -326,7 +326,6 @@ fun PasswordSettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .watchScrollProgress(scroll)
                 .verticalScroll(scroll)
                 .watchRotaryScroll(scroll, "password-settings")
                 .padding(vertical = 4.dp),

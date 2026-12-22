@@ -1,5 +1,6 @@
 package ToFA.Android.whmwws.phone.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -52,7 +54,11 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import ToFA.Android.whmwws.phone.data.TotpAccount
+import ToFA.Android.whmwws.phone.imports.QrResult
+import ToFA.Android.whmwws.phone.imports.QrRouter
 import ToFA.Android.whmwws.phone.otp.Base32
 import ToFA.Android.whmwws.phone.security.ClipboardGuard
 import kotlinx.coroutines.launch
@@ -263,7 +269,7 @@ fun AddAccountScreen(
     }
 }
 
-/** 与手表端密钥管理一致：只修改密钥名和账户名，其余 OTP 参数保持不变；密钥本身只读展示，点按可复制。 */
+/** 与手表端密钥管理一致：可修改密钥名、账户名与密钥本身，其余 OTP 参数保持不变；手机端额外支持扫码读取新密钥。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RenameAccountScreen(
@@ -273,16 +279,57 @@ fun RenameAccountScreen(
 ) {
     var name by remember(account.id) { mutableStateOf(account.issuer) }
     var accountName by remember(account.id) { mutableStateOf(account.account) }
+    var secret by remember(account.id) { mutableStateOf(account.secret) }
+    var error by remember(account.id) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val secretLabel = tr("ToFA 密钥", "ToFA secret")
     val secretCopiedHint = tr("已复制密钥，30 秒后自动清空剪贴板", "Secret copied — clears in 30 seconds")
 
+    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (contents.isNullOrBlank()) {
+            scope.launch {
+                snackbar.showSnackbar(I18n.pick("已取消扫码，可以再试一次", "Scan cancelled — you can try again"))
+            }
+            return@rememberLauncherForActivityResult
+        }
+        when (val parsed = QrRouter.parse(contents)) {
+            is QrResult.Ok -> {
+                val scanned = parsed.accounts.firstOrNull()?.secret
+                if (scanned.isNullOrBlank()) {
+                    scope.launch {
+                        snackbar.showSnackbar(I18n.pick("二维码里没有可用密钥", "No usable secret in the QR code"))
+                    }
+                } else {
+                    secret = scanned
+                    error = null
+                    scope.launch {
+                        snackbar.showSnackbar(I18n.pick("已读取密钥，保存后生效", "Secret loaded — save to apply"))
+                    }
+                }
+            }
+            is QrResult.Error -> scope.launch { snackbar.showSnackbar(parsed.message) }
+        }
+    }
+
+    fun startScan() {
+        scanLauncher.launch(
+            ScanOptions().apply {
+                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                setPrompt(I18n.pick("将二维码放入取景框", "Fit the QR code in the frame"))
+                setBeepEnabled(false)
+                setOrientationLocked(false)
+                setBarcodeImageEnabled(false)
+            },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(tr("修改名称", "Rename")) },
+                title = { Text(tr("修改账号", "Edit account")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("返回", "Back"))
@@ -322,58 +369,85 @@ fun RenameAccountScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(18.dp))
-            Text(
-                text = tr("密钥（只读）", "Secret (read-only)"),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable {
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = tr("密钥（可修改）", "Secret (editable)"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { startScan() }) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(tr("扫码修改", "Scan"))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = secret,
+                onValueChange = {
+                    secret = it
+                    error = null
+                },
+                label = { Text(tr("密钥（Base32，可含空格）", "Secret (Base32, spaces allowed)")) },
+                singleLine = true,
+                isError = error != null,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                trailingIcon = {
+                    IconButton(onClick = {
                         val copied = ClipboardGuard.copy(
                             context,
                             secretLabel,
-                            account.secret,
+                            secret,
                             30_000L,
                         )
                         if (copied) {
                             scope.launch { snackbar.showSnackbar(secretCopiedHint) }
                         }
+                    }) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = tr("复制密钥", "Copy secret"))
                     }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = account.secret.chunked(4).joinToString(" "),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    Icons.Filled.ContentCopy,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = tr("只读，不可修改；点按复制", "Read-only; tap to copy"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                },
+                modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(6.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(36.dp)) {
+                error?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = {
-                    onSave(account.copy(issuer = name.trim(), account = accountName.trim()))
+                    val normalized = runCatching { Base32.encode(Base32.decode(secret)) }
+                    if (normalized.isFailure) {
+                        error = I18n.pick(
+                            "密钥不是合法的 Base32：${normalized.exceptionOrNull()?.message}",
+                            "Not a valid Base32 secret: ${normalized.exceptionOrNull()?.message}",
+                        )
+                        return@Button
+                    }
+                    if (normalized.getOrNull().isNullOrBlank()) {
+                        error = I18n.pick("请填写密钥", "Please enter the secret")
+                        return@Button
+                    }
+                    error = null
+                    onSave(
+                        account.copy(
+                            issuer = name.trim(),
+                            account = accountName.trim(),
+                            secret = normalized.getOrThrow(),
+                        ),
+                    )
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text(tr("保存", "Save")) }

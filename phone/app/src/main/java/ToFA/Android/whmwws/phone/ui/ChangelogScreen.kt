@@ -45,6 +45,20 @@ private data class ChangelogRelease(
  */
 private val ToFAChangelog = listOf(
     ChangelogRelease(
+        version = "0.2.6",
+        date = "2026-12-22",
+        items = listOf(
+            ChangelogItem(
+                "手表端删除滚动时右侧的弧进度条；主页小圆点支持点击并直接跳转到对应账号。",
+                "On the watch the right-side arc scroll progress has been removed, and tapping a dot on the home screen now jumps to that account.",
+            ),
+            ChangelogItem(
+                "修改账号时支持修改密钥（Base32）；手机端还可用扫码读取要修改的密钥。",
+                "Editing an account now lets you change its secret (Base32); on the phone you can also scan a QR code to read the new secret.",
+            ),
+        ),
+    ),
+    ChangelogRelease(
         version = "0.2.5",
         date = "2026-11-14",
         items = listOf(

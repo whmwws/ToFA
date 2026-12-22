@@ -262,7 +262,6 @@ fun ImportExportScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = minContentHeight)
-                        .watchScrollProgress(scroll)
                         .verticalScroll(scroll)
                         .watchRotaryScroll(scroll, "transfer"),
                     horizontalAlignment = Alignment.CenterHorizontally,

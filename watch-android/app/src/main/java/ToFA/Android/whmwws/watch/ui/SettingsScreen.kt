@@ -167,7 +167,6 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .watchScrollProgress(scroll)
                         .verticalScroll(scroll)
                         .watchRotaryScroll(scroll, "settings"),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -226,7 +225,6 @@ private fun RoundSettings(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .watchScrollProgress(scroll)
             .verticalScroll(scroll)
             .watchRotaryScroll(scroll, "settings"),
         horizontalAlignment = Alignment.CenterHorizontally,

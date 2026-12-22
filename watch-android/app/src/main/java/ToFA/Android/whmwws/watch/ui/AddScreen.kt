@@ -270,7 +270,6 @@ fun AddScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .watchScrollProgress(scroll)
                 .verticalScroll(scroll)
                 .watchRotaryScroll(scroll, "add"),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -300,8 +299,8 @@ fun AddScreen(
 }
 
 /**
- * 改名页：从「密钥管理」点按名称进入，可修改密钥名与账户名。
- * 两个字段都走系统输入法；圆屏按弦长、方屏通栏，页面骨架与添加账号页完全一致。
+ * 编辑页：从「密钥管理」点按一行进入，可修改密钥名、账户名与密钥本身。
+ * 三个字段都走系统输入法；圆屏按弦长、方屏通栏，页面骨架与添加账号页完全一致。
  */
 @Composable
 fun RenameAccountScreen(
@@ -311,6 +310,8 @@ fun RenameAccountScreen(
 ) {
     var name by remember(account.id) { mutableStateOf(account.issuer) }
     var accountName by remember(account.id) { mutableStateOf(account.account) }
+    var secret by remember(account.id) { mutableStateOf(account.secret) }
+    var error by remember(account.id) { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
     val round = isRoundScreen()
     val context = LocalContext.current
@@ -337,6 +338,40 @@ fun RenameAccountScreen(
             maxLength = MaxDisplayNameLength,
             modifier = itemModifier,
         )
+        Spacer(Modifier.height(1.dp))
+        WatchInputField(
+            label = tr("密钥（Base32）", "Secret (Base32)"),
+            value = secret,
+            onValueChange = {
+                secret = it
+                error = null
+            },
+            placeholder = tr("修改密钥", "Change secret"),
+            isError = error != null,
+            keyboardType = KeyboardType.Ascii,
+            capitalization = KeyboardCapitalization.Characters,
+            modifier = itemModifier,
+        )
+
+        // 固定预留两行错误区：文本有无/换行都不改变内容高度，避免滚动边界抖动。
+        Spacer(Modifier.height(1.dp))
+        Box(
+            modifier = itemModifier.height(ErrorReservedHeight),
+            contentAlignment = Alignment.Center,
+        ) {
+            error?.let {
+                Text(
+                    text = it,
+                    color = WatchColors.Error,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 11.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
 
         Spacer(Modifier.height(3.dp))
         Row(
@@ -355,9 +390,27 @@ fun RenameAccountScreen(
                 text = tr("保存", "Save"),
                 modifier = Modifier.weight(1f),
                 onClick = {
+                    val raw = secret.trim()
+                    if (raw.isEmpty()) {
+                        error = WatchI18n.pick("请填写密钥", "Enter a secret")
+                        return@WatchButton
+                    }
+                    val normalized = runCatching { Base32.encode(Base32.decode(raw)) }
+                    if (normalized.isFailure) {
+                        error = normalized.exceptionOrNull()?.message
+                            ?: WatchI18n.pick("密钥无法解析", "Cannot parse the secret")
+                        return@WatchButton
+                    }
+                    error = null
                     // 名称留空与手动输入页一致：保存空值，列表按同一套「未命名」回退规则显示。
                     hideWatchKeyboard(context)
-                    onSave(account.copy(issuer = name.trim(), account = accountName.trim()))
+                    onSave(
+                        account.copy(
+                            issuer = name.trim(),
+                            account = accountName.trim(),
+                            secret = normalized.getOrThrow(),
+                        ),
+                    )
                 },
             )
         }
@@ -365,12 +418,11 @@ fun RenameAccountScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        WatchPageHeader(title = tr("修改名称", "Rename"), onBack = { hideWatchKeyboard(context); onBack() })
+        WatchPageHeader(title = tr("修改账号", "Edit account"), onBack = { hideWatchKeyboard(context); onBack() })
         Box(modifier = Modifier.fillMaxWidth().weight(1f).watchRotaryBounce("rename")) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .watchScrollProgress(scroll)
                     .verticalScroll(scroll)
                     .watchRotaryScroll(scroll, "rename"),
                 horizontalAlignment = Alignment.CenterHorizontally,

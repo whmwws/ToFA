@@ -115,7 +115,6 @@ private fun WatchRowColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .watchScrollProgress(scroll)
                 .verticalScroll(scroll)
                 .watchRotaryScroll(scroll, "menu")
                 .alpha(alpha)

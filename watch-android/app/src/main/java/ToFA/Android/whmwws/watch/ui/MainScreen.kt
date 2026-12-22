@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.shape.CircleShape
@@ -253,9 +255,14 @@ fun MainScreen(
             AccountDots(
                 total = accounts.size,
                 current = pagerState.currentPage,
+                onDotClick = { index ->
+                    scope.launch {
+                        pagerState.animateScrollToPage(index, animationSpec = WatchSpringSpec)
+                    }
+                },
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = if (isRoundScreen()) 14.dp else 8.dp),
+                    .padding(end = if (isRoundScreen()) 6.dp else 2.dp),
             )
             // 开屏隐私：关闭「启动时显示验证码」后，进入应用先显示可点击的遮挡页
             if (codesHidden) {
@@ -484,20 +491,38 @@ private fun CountdownRing(
 }
 
 @Composable
-private fun AccountDots(total: Int, current: Int, modifier: Modifier = Modifier) {
+private fun AccountDots(
+    total: Int,
+    current: Int,
+    onDotClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     if (total <= 8) {
+        // 每个圆点视觉上仍是 5dp，外层扩大触摸热区，点按直接跳到对应账号页
+        val interactionSource = remember { MutableInteractionSource() }
         Column(
             modifier = modifier,
-            verticalArrangement = Arrangement.spacedBy(5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             repeat(total) { index ->
                 Box(
                     modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(if (index == current) WatchColors.Green else WatchColors.DotOff),
-                )
+                        .size(width = 20.dp, height = 12.dp)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                        ) {
+                            if (index != current) onDotClick(index)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(if (index == current) WatchColors.Green else WatchColors.DotOff),
+                    )
+                }
             }
         }
     } else {
